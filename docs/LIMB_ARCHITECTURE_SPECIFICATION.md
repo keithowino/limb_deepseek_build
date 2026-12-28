@@ -70,15 +70,13 @@ config:
 
 ---
 flowchart TB
-    A[
-        L — LANGUAGE
-Speech-to-Text · Intent Routing · LLM Reasoning · TTS
-     ]
+    A[L — LANGUAGE
+Speech-to-Text · Intent Routing · LLM Reasoning · TTS]
     B[
         I — INTEGRATION
 Orchestrator · Event Bus · API Gateway · Permissions
      ]
-    C[M — MULTIMODAL\n- Vision · Audio · Sensors\n- Parsers · Fusion Layer]
+    C["M — MULTIMODAL\n- Vision · Audio · Sensors\n- Parsers · Fusion Layer"]
     D[B — BRAIN \n- Working · Episodic\n- Semantic · Procedural\n- Reflection · Persona]
 
     A --> B --> C
@@ -105,13 +103,6 @@ Every feature must map cleanly to one of these pillars. Cross-cutting concerns (
 ### 2.3 Component Interaction Model
 
 ```mermaid
----
-config:
-  layout: elk
-  elk:
-    <!-- mergeEdges: true -->
-
----
 flowchart TB
     A[User / Event Source]
     B[Orchestrator]
@@ -123,10 +114,28 @@ flowchart TB
     H[Tool Execution ◄── Confirmation]
     I[Response Generation ──► TTS / UI / Log]
 
-    A --> B --> C --> G
-    B --> D --> G --> H --> I
-    B --> E --> G --> H --> B
-    B --> F --> G
+    A e1@--> B e2@--> C e6@--> G
+    B e3@--> D e7@--> G e10@--> H e13@--> I
+    B e4@--> E e8@--> G e11@--> H e12@--> B
+    B e5@--> F e9@--> G
+
+    e1@{ step: 1 }
+
+    e2@{ step: 2 }
+    e3@{ step: 2 }
+    e4@{ step: 2 }
+    e5@{ step: 2 }
+
+    e6@{ step: 3 }
+    e7@{ step: 3 }
+    e8@{ step: 3 }
+    e9@{ step: 3 }
+
+    e10@{ step: 4 }
+    e11@{ step: 4 }
+
+    e12@{ step: 5 }
+    e13@{ step: 5 }
 ```
 
 ---
@@ -138,25 +147,6 @@ flowchart TB
 LIMB's reasoning follows a five-stage loop per interaction:
 
 ```mermaid
----
-config:
-  markdownAlwaysOn: true
----
-flowchart LR
-  Fmt["Formatted [**bold** and `code` link](https://mermaid.js.org)"]
-  Esc["Literal `[text](https://example.com)` and `<a href='https://example.com'>x</a>`"]
-  Fmt --> Esc
-```
-
-```mermaid
----
-config:
-  markdownAlwaysOn: true
-  layout: elk
-  elk:
-    <!-- mergeEdges: true -->
-
----
 flowchart LR
     A[PERCEIVE]
     B[RECALL]
@@ -376,23 +366,47 @@ class PerceptionContext(BaseModel):
 
 ### 5.3 Perception Pipeline
 
-```
-Trigger (wake word / user query / event)
-        │
-        ▼
-┌───────────────────┐
-│  Capture Manager  │──► selects active modalities
-└─────────┬─────────┘
-          │
-   ┌──────┼──────┬──────────┐
-   ▼      ▼      ▼          ▼
- Voice  Vision  Sensor   Document
-  STT    VLM     Poll     Parser
-   │      │      │          │
-   └──────┴──────┴──────────┘
-          │
-          ▼
-   Fusion Layer ──► PerceptionContext ──► Orchestrator
+```mermaid
+flowchart TB
+    A["`
+    Trigger
+    (wake word / user query / event)`"]
+    B[Capture Manager]
+    C@{ shape: text, label: "selects active modalities"  }
+    D["`
+    Voice
+    STT`"]
+    E["`
+    Vision
+    VLM`"]
+    F["`
+    Sensor
+    Poll`"]
+    G["`
+    Document
+    Parser`"]
+    H@{ shape: text, label: "Fusion Layer"  }
+    I@{ shape: text, label: "PerceptionContext"  }
+    J@{ shape: text, label: "Orchestrator"  }
+
+    A e1@--> B --> C
+    B e2@--> D e6@--> H
+    B e3@--> E e7@--> H
+    B e4@--> F e8@--> H
+    B e5@--> G e9@--> H
+    H --> I --> J
+
+    e1@{ step: 1 }
+
+    e2@{ step: 2 }
+    e3@{ step: 2 }
+    e4@{ step: 2 }
+    e5@{ step: 2 }
+
+    e6@{ step: 3 }
+    e7@{ step: 3 }
+    e8@{ step: 3 }
+    e9@{ step: 3 }
 ```
 
 ### 5.4 Vision Subsystem
@@ -447,19 +461,27 @@ The registry (`l_language/tool_calling.py`) is the single source of truth:
 
 ### 6.3 Execution Pipeline
 
-```
-PlanStep
-   │
-   ▼
-┌──────────────┐    ┌──────────────┐    ┌──────────────┐
-│  Validate    │───►│  Permission  │───►│   Execute    │
-│  arguments   │    │    Gate      │    │   handler    │
-└──────────────┘    └──────┬───────┘    └──────┬───────┘
-                           │                   │
-                    ┌──────▼───────┐    ┌──────▼───────┐
-                    │  Confirmation│    │   Result     │
-                    │  required?   │    │  + audit     │
-                    └──────────────┘    └──────────────┘
+```mermaid
+flowchart LR
+    A@{ shape: text, label: "PlanStep"  }
+    B["`
+    Validate
+    arguments`"]
+    C["`
+    Permission
+    Gate`"]
+    D["`
+    Execute
+    handler`"]
+    E["`
+    Confirmation
+    required?`"]
+    F["`
+    Result
+    + audit`"]
+
+    A --> B --> C --> D --> F
+    C --> E
 ```
 
 **Execution guarantees:**
@@ -486,23 +508,18 @@ PlanStep
 
 ### 6.5 Confirmation Flow
 
-```
-PlanStep (tier=confirm)
-        │
-        ▼
-Orchestrator emits ConfirmationRequest
-        │
-        ├──► UI renders confirmation card
-        └──► Chat replies: "I need confirmation to <action>. Proceed?"
-                │
-                ▼
-        User responds (yes/no/edit)
-                │
-                ▼
-        POST /confirmations/{id} {approve: bool}
-                │
-                ▼
-        Resume or cancel plan
+```mermaid
+flowchart TB
+    A@{ shape: text, label: "PlanStep (tier=confirm)"  }
+    B@{ shape: text, label: "Orchestrator emits ConfirmationRequest"  }
+    C@{ shape: text, label: "UI renders confirmation card"  }
+    D@{ shape: text, label: "Chat replies: `I need confirmation to <action>. Proceed?`"  }
+    E@{ shape: text, label: "User responds (yes/no/edit)"  }
+    F@{ shape: text, label: "POST /confirmations/{id} {approve: bool}"  }
+    G@{ shape: text, label: "Resume or cancel plan"  }
+
+    A --> B --> C
+    B --> D --> E --> F --> G
 ```
 
 Pending confirmations are **session-scoped**, **timeout after 5 minutes**, and **logged** whether approved or denied.
@@ -546,14 +563,16 @@ Integrations are **plugins** — loaded from `limb/integrations/` at boot, enabl
 
 External systems push events into LIMB via webhooks or polls:
 
-```
-External System ──► Webhook ──► API Gateway ──► Event Bus
-                                                     │
-                                                     ▼
-                                              Orchestrator.on_event()
-                                                     │
-                                                     ▼
-                                         (Proactive behavior, if enabled)
+```mermaid
+flowchart LR
+    A@{ shape: text, label: "External System" }
+    B@{ shape: text, label: "Webhook" }
+    C@{ shape: text, label: "API Gateway" }
+    D@{ shape: text, label: "Event Bus" }
+    E@{ shape: text, label: "Orchestrator.on_event()" }
+    F@{ shape: text, label: "(Proactive behavior, if enabled)" }
+
+    A --> B --> C --> D --> E --> F
 ```
 
 **Proactive triggers** (opt-in per integration):
@@ -733,20 +752,3 @@ Plugins are **sandboxed** (no direct filesystem access outside their data dir), 
 | 1.0.0   | 2026-12-28 | Initial specification |
 
 ---
-
-_End of Document_
-
-```
-
----
-
-## 📌 Notes on Using This File
-
-- **Save path:** `docs/LIMB_ARCHITECTURE_SPECIFICATION.md`
-- **Commit message suggestion:** `docs: add LIMB architecture specification v1.0.0`
-- **This doc is the "contract"** — when Phase 0–8 implementation decisions conflict with it, either the code or this doc must change, and that change should be a PR with rationale.
-- The **Table of Contents** uses anchor links that GitHub/GitLab render automatically — no build step needed.
-- Section §3 (Cognitive Architecture), §6 (Tool Orchestration), and §8 (Security) are the **most load-bearing** for the build — reference them heavily during Phases 1–3.
-
-Want me to follow this up with **`docs/LIMB_BUILD_GUIDE.md`**
-```
